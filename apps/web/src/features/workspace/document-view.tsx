@@ -58,7 +58,7 @@ function getBlockAccent(node: NodeModel) {
     case "quote":
       return "border-l-2 border-[var(--color-accent)] pl-4 text-[var(--color-muted)] italic";
     case "code":
-      return "rounded-2xl bg-[var(--color-ink)]/95 px-4 py-3 font-mono text-sm text-[#f7f3ea]";
+      return "rounded-2xl bg-[var(--color-panel-strong)] px-4 py-3 font-mono text-sm text-[var(--color-ink)]";
     case "todo":
       return "text-[var(--color-ink)]";
     case "bullet_list_item":
@@ -155,9 +155,9 @@ function SlashMenu({
   }, [query]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(17,24,39,0.15)] p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-[var(--color-backdrop)] p-6" onClick={onClose}>
       <div
-        className="w-full max-w-xl rounded-[28px] border border-[var(--color-line)] bg-white/96 p-4 shadow-[var(--shadow-soft)] backdrop-blur"
+        className="w-full max-w-xl rounded-[28px] border border-[var(--color-line)] bg-[var(--color-surface-translucent)] p-4 shadow-[var(--shadow-soft)] backdrop-blur"
         onClick={(event) => event.stopPropagation()}
       >
         <input
@@ -342,7 +342,7 @@ export function DocumentView({ pageId }: { pageId: string }) {
 
   return (
     <section className="mx-auto flex h-full w-full max-w-5xl flex-col px-6 py-8">
-      <div className="rounded-[36px] border border-[var(--color-line)] bg-white/90 p-6 shadow-[var(--shadow-soft)]">
+      <div className="rounded-[36px] border border-[var(--color-line)] bg-[var(--color-surface-translucent)] p-6 shadow-[var(--shadow-soft)]">
         <div className="flex items-center justify-between gap-4 border-b border-[var(--color-line)] pb-4">
           <div>
             <div className="text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">Document runtime</div>
@@ -414,7 +414,7 @@ export function DocumentView({ pageId }: { pageId: string }) {
                   "relative rounded-[28px] border px-4 py-3 transition",
                   selectedNodeId === node.id
                     ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/45 shadow-[var(--shadow-soft)]"
-                    : "border-[var(--color-line)] bg-white/70 hover:border-[var(--color-accent)]/40",
+                    : "border-[var(--color-line)] bg-[var(--color-panel-translucent)] hover:border-[var(--color-accent)]/40",
                   dragState?.targetId === node.id &&
                     dragState.placement === "before" &&
                     "before:absolute before:inset-x-4 before:top-0 before:h-0.5 before:bg-[var(--color-accent)]",
@@ -513,7 +513,7 @@ export function DocumentView({ pageId }: { pageId: string }) {
 
                   <div className="min-w-0 flex-1">
                     {isPageCard ? (
-                      <div className="rounded-[24px] border border-[var(--color-line)] bg-[linear-gradient(180deg,rgba(255,251,243,0.96),rgba(246,240,229,0.92))] p-4">
+                      <div className="rounded-[24px] border border-[var(--color-line)] bg-[linear-gradient(180deg,var(--color-gradient-top),var(--color-gradient-mid))] p-4">
                         <div className="flex items-center justify-between gap-4">
                           <div>
                             <div className="text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">
@@ -626,7 +626,7 @@ export function DocumentView({ pageId }: { pageId: string }) {
 
                     {node.id !== pageId ? (
                       <button
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)] hover:text-[#b42318]"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)] hover:text-[var(--color-red-icon)]"
                         onClick={(event) => {
                           event.stopPropagation();
                           void deleteNode(node);

@@ -1,15 +1,115 @@
 @import "tailwindcss";
 
 :root {
-  --color-surface: #f3ede2;
-  --color-panel: #f7f2e8;
-  --color-panel-strong: #efe2c9;
-  --color-line: rgba(103, 88, 69, 0.16);
-  --color-ink: #1f2833;
-  --color-muted: #6f6658;
-  --color-accent: #c27e2b;
-  --color-accent-soft: rgba(194, 126, 43, 0.14);
-  --shadow-soft: 0 20px 55px rgba(54, 45, 31, 0.12);
+  /* Default Theme (Light) */
+  --color-surface: #ffffff;
+  --color-surface-translucent: rgba(255, 255, 255, 0.92);
+  --color-surface-hover: rgba(47, 52, 55, 0.05);
+  --color-surface-selected: rgba(47, 52, 55, 0.08);
+  --color-surface-backdrop: rgba(255, 255, 255, 0.8);
+  --color-surface-panel: #fcfcfc;
+  --color-header-bg: rgba(255, 255, 255, 0.88);
+  --color-sidebar-bg: rgba(253, 253, 253, 0.98);
+  --color-panel: #f7f7f7;
+  --color-panel-strong: #ebebeb;
+  --color-panel-translucent: rgba(255, 255, 255, 0.75);
+  --color-panel-translucent-strong: rgba(255, 255, 255, 0.85);
+  --color-line: rgba(47, 52, 55, 0.1);
+  --color-ink: #2f3437;
+  --color-muted: #787774;
+  --color-accent: #2563eb;
+  --color-accent-soft: rgba(37, 99, 235, 0.12);
+  --color-backdrop: rgba(24, 25, 27, 0.16);
+  --color-gradient-top: #ffffff;
+  --color-gradient-mid: #fcfcfc;
+  --color-gradient-bottom: #f5f5f5;
+  --shadow-soft: 0 18px 40px rgba(47, 52, 55, 0.08);
+  --shadow-drawer: -18px 0 40px rgba(31, 40, 51, 0.08);
+  --color-red-icon: #b42318;
+}
+
+:root[data-theme="yellow"] {
+  /* Refined Pale Yellow Theme */
+  --color-surface: #fdfbf7;
+  --color-surface-translucent: rgba(250, 248, 243, 0.92);
+  --color-surface-hover: rgba(182, 125, 61, 0.06);
+  --color-surface-selected: rgba(182, 125, 61, 0.1);
+  --color-surface-backdrop: rgba(253, 251, 247, 0.8);
+  --color-surface-panel: #ffffff;
+  --color-header-bg: rgba(247, 246, 242, 0.88);
+  --color-sidebar-bg: rgba(250, 248, 243, 0.98);
+  --color-panel: #f3f0e7;
+  --color-panel-strong: #e7e1d5;
+  --color-panel-translucent: rgba(255, 255, 255, 0.75);
+  --color-panel-translucent-strong: rgba(255, 255, 255, 0.85);
+  --color-line: rgba(182, 125, 61, 0.15);
+  --color-ink: #38332a;
+  --color-muted: #807a70;
+  --color-accent: #b67d3d;
+  --color-accent-soft: rgba(182, 125, 61, 0.12);
+  --color-backdrop: rgba(60, 50, 40, 0.16);
+  --color-gradient-top: #fbfaf7;
+  --color-gradient-mid: #f5f3ec;
+  --color-gradient-bottom: #eeebe3;
+  --shadow-soft: 0 18px 40px rgba(130, 90, 40, 0.08);
+  --shadow-drawer: -18px 0 40px rgba(130, 90, 40, 0.06);
+  --color-red-icon: #c23b2c;
+}
+
+:root[data-theme="dark"] {
+  /* Dark Theme */
+  --color-surface: #191919;
+  --color-surface-translucent: rgba(30, 30, 30, 0.92);
+  --color-surface-hover: rgba(255, 255, 255, 0.06);
+  --color-surface-selected: rgba(255, 255, 255, 0.1);
+  --color-surface-backdrop: rgba(25, 25, 25, 0.8);
+  --color-surface-panel: #202020;
+  --color-header-bg: rgba(25, 25, 25, 0.88);
+  --color-sidebar-bg: rgba(28, 28, 28, 0.98);
+  --color-panel: #262626;
+  --color-panel-strong: #333333;
+  --color-panel-translucent: rgba(38, 38, 38, 0.75);
+  --color-panel-translucent-strong: rgba(45, 45, 45, 0.85);
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-ink: #ebebeb;
+  --color-muted: #999999;
+  --color-accent: #60a5fa;
+  --color-accent-soft: rgba(96, 165, 250, 0.15);
+  --color-backdrop: rgba(0, 0, 0, 0.5);
+  --color-gradient-top: #1e1e1e;
+  --color-gradient-mid: #1a1a1a;
+  --color-gradient-bottom: #141414;
+  --shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --shadow-drawer: -18px 0 40px rgba(0, 0, 0, 0.3);
+  --color-red-icon: #f87171;
+}
+
+:root[data-theme="cyberpunk"] {
+  /* Cyberpunk Theme */
+  --color-surface: #0f091c;
+  --color-surface-translucent: rgba(15, 9, 28, 0.92);
+  --color-surface-hover: rgba(255, 0, 128, 0.1);
+  --color-surface-selected: rgba(255, 0, 128, 0.2);
+  --color-surface-backdrop: rgba(10, 5, 20, 0.8);
+  --color-surface-panel: #160c2b;
+  --color-header-bg: rgba(15, 9, 28, 0.95);
+  --color-sidebar-bg: rgba(18, 10, 36, 0.98);
+  --color-panel: #1e103f;
+  --color-panel-strong: #2a1558;
+  --color-panel-translucent: rgba(30, 16, 63, 0.75);
+  --color-panel-translucent-strong: rgba(42, 21, 88, 0.85);
+  --color-line: rgba(0, 255, 255, 0.3);
+  --color-ink: #f0ebff;
+  --color-muted: #9c88d8;
+  --color-accent: #00ffff;
+  --color-accent-soft: rgba(0, 255, 255, 0.15);
+  --color-backdrop: rgba(0, 0, 0, 0.7);
+  --color-gradient-top: #120926;
+  --color-gradient-mid: #0d061c;
+  --color-gradient-bottom: #080412;
+  --shadow-soft: 0 0 20px rgba(255, 0, 128, 0.2), 0 0 40px rgba(0, 255, 255, 0.1);
+  --shadow-drawer: -18px 0 40px rgba(255, 0, 128, 0.2);
+  --color-red-icon: #ff3366;
 }
 
 @theme inline {
@@ -24,9 +124,7 @@
 }
 
 html {
-  background:
-    radial-gradient(circle at top left, rgba(194, 126, 43, 0.18), transparent 28%),
-    linear-gradient(180deg, #f8f2e6, #efe8db 72%, #e8dece);
+  background: linear-gradient(180deg, var(--color-gradient-top), var(--color-gradient-mid) 68%, var(--color-gradient-bottom));
 }
 
 html,
@@ -38,6 +136,7 @@ body {
   background: transparent;
   color: var(--color-ink);
   font-family: var(--font-body-face), sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 a {
@@ -55,3 +154,4 @@ pre {
   white-space: pre-wrap;
   word-break: break-word;
 }
+

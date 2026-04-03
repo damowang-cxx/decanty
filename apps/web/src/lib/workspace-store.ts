@@ -8,7 +8,12 @@ import {
   type DocumentCommand,
   type HistoryEntry,
 } from "@decanty/editor-runtime";
-import { persistenceAdapter } from "./persistence";
+import {
+  DEFAULT_WORKSPACE_UI_STATE,
+  persistenceAdapter,
+  readWorkspaceUiState,
+  rememberWorkspaceUiState,
+} from "./persistence";
 import { syncTransport } from "./sync-transport";
 
 type WorkspaceStatus = "idle" | "booting" | "ready" | "error";
@@ -25,6 +30,8 @@ interface WorkspaceStore {
   selectedNodeId: string | null;
   pendingFocusNodeId: string | null;
   error: string | null;
+  sidebarCollapsed: boolean;
+  inspectorOpen: boolean;
   historyPast: HistoryEntry[];
   historyFuture: HistoryEntry[];
   bootstrap: () => Promise<void>;
@@ -35,6 +42,10 @@ interface WorkspaceStore {
   selectNode: (nodeId: string | null) => void;
   requestFocus: (nodeId: string | null) => void;
   consumeFocus: (nodeId: string) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebarCollapsed: () => void;
+  setInspectorOpen: (open: boolean) => void;
+  toggleInspectorOpen: () => void;
 }
 
 let bootstrapPromise: Promise<void> | null = null;
@@ -45,6 +56,8 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   selectedNodeId: null,
   pendingFocusNodeId: null,
   error: null,
+  sidebarCollapsed: DEFAULT_WORKSPACE_UI_STATE.sidebarCollapsed,
+  inspectorOpen: DEFAULT_WORKSPACE_UI_STATE.inspectorOpen,
   historyPast: [],
   historyFuture: [],
   bootstrap: async () => {
@@ -66,12 +79,15 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     bootstrapPromise = (async () => {
       try {
         const snapshot = await persistenceAdapter.bootstrap();
+        const uiState = await readWorkspaceUiState();
         await syncTransport.bootstrap(snapshot.workspace.id);
 
         set({
           status: "ready",
           snapshot,
           selectedNodeId: snapshot.workspace.rootPageId,
+          sidebarCollapsed: uiState.sidebarCollapsed,
+          inspectorOpen: uiState.inspectorOpen,
           error: null,
         });
       } catch (error) {
@@ -244,6 +260,42 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
 
     set({
       pendingFocusNodeId: null,
+    });
+  },
+  setSidebarCollapsed: (collapsed) => {
+    set({
+      sidebarCollapsed: collapsed,
+    });
+    void rememberWorkspaceUiState({
+      sidebarCollapsed: collapsed,
+    });
+  },
+  toggleSidebarCollapsed: () => {
+    const nextValue = !get().sidebarCollapsed;
+
+    set({
+      sidebarCollapsed: nextValue,
+    });
+    void rememberWorkspaceUiState({
+      sidebarCollapsed: nextValue,
+    });
+  },
+  setInspectorOpen: (open) => {
+    set({
+      inspectorOpen: open,
+    });
+    void rememberWorkspaceUiState({
+      inspectorOpen: open,
+    });
+  },
+  toggleInspectorOpen: () => {
+    const nextValue = !get().inspectorOpen;
+
+    set({
+      inspectorOpen: nextValue,
+    });
+    void rememberWorkspaceUiState({
+      inspectorOpen: nextValue,
     });
   },
 }));

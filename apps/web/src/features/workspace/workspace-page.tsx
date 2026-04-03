@@ -47,8 +47,8 @@ export function WorkspacePage({ pageId }: { pageId: string }) {
 
   if (status === "error") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-surface)] px-6 text-[var(--color-ink)]">
-        <div className="max-w-md rounded-3xl border border-[var(--color-line)] bg-white/90 p-8 shadow-[var(--shadow-soft)]">
+      <main className="flex min-h-screen items-center justify-center bg-transparent px-6 text-[var(--color-ink)]">
+        <div className="max-w-md rounded-3xl border border-[var(--color-line)] bg-[var(--color-surface-translucent)] p-8 shadow-[var(--shadow-soft)]">
           <h1 className="font-display text-2xl font-semibold">Workspace bootstrap failed</h1>
           <p className="mt-3 text-sm text-[var(--color-muted)]">{error}</p>
         </div>
@@ -58,8 +58,8 @@ export function WorkspacePage({ pageId }: { pageId: string }) {
 
   if (status !== "ready" || !snapshot || !snapshot.nodes[pageId]) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[var(--color-surface)] px-6 text-[var(--color-ink)]">
-        <div className="rounded-full border border-[var(--color-line)] bg-white/80 px-5 py-3 text-sm tracking-[0.2em] text-[var(--color-muted)] uppercase shadow-[var(--shadow-soft)]">
+      <main className="flex min-h-screen items-center justify-center bg-transparent px-6 text-[var(--color-ink)]">
+        <div className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-backdrop)] px-5 py-3 text-sm tracking-[0.2em] text-[var(--color-muted)] uppercase shadow-[var(--shadow-soft)]">
           Loading page
         </div>
       </main>

@@ -8,7 +8,6 @@ import {
   ChevronRight,
   FilePlus2,
   GripVertical,
-  Minus,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -73,12 +72,11 @@ function getEditorClassName(node: NodeModel) {
     node.nodeType === "quote" &&
       "border-l-2 border-[var(--color-accent)] pl-4 italic text-[var(--color-muted)]",
     node.nodeType === "code" &&
-      "rounded-2xl bg-[var(--color-ink)]/95 px-4 py-3 font-mono text-sm text-[#f7f3ea]",
+      "rounded-2xl bg-[var(--color-panel-strong)] px-4 py-3 font-mono text-sm text-[var(--color-ink)]",
   );
 }
 
 export function DocumentViewRich({ pageId }: { pageId: string }) {
-  const containerRef = useRef<HTMLElement | null>(null);
   const draggedNodeIdsRef = useRef<string[] | null>(null);
   const snapshot = useWorkspaceStore((state) => state.snapshot);
   const execute = useWorkspaceStore((state) => state.execute);
@@ -98,6 +96,13 @@ export function DocumentViewRich({ pageId }: { pageId: string }) {
   const session = useDocumentSession(pageId, orderedNodeIds);
 
   if (!snapshot) {
+    return null;
+  }
+
+  const page = snapshot.nodes[pageId];
+  const pageMeta = snapshot.pageMetas[pageId];
+
+  if (!page || page.nodeKind !== "page") {
     return null;
   }
 
@@ -182,8 +187,7 @@ export function DocumentViewRich({ pageId }: { pageId: string }) {
 
     return {
       parentId,
-      index:
-        remainingSiblings.findIndex((node) => node.id === nextSibling.id) + 1,
+      index: remainingSiblings.findIndex((node) => node.id === nextSibling.id) + 1,
     };
   };
 
@@ -304,9 +308,69 @@ export function DocumentViewRich({ pageId }: { pageId: string }) {
     );
   };
 
+  const handleCommitPageTitle = async (draftValue: string) => {
+    const nextTitle = draftValue.trim() || "Untitled page";
+
+    if (nextTitle === page.title) {
+      return;
+    }
+
+    await execute(
+      {
+        type: "page.updateTitle",
+        input: {
+          pageId,
+          title: nextTitle,
+        },
+      },
+      {
+        pageId,
+        historyBoundary: "command",
+      },
+    );
+  };
+
+  const insertNewBlockAtEnd = async () => {
+    const anchor = pageChildren.at(-1);
+
+    if (anchor) {
+      await execute(
+        {
+          type: "node.insertAfter",
+          input: {
+            workspaceId,
+            anchorNodeId: anchor.id,
+            nodeType: "text",
+          },
+        },
+        {
+          pageId,
+          historyBoundary: "command",
+        },
+      );
+      return;
+    }
+
+    await execute(
+      {
+        type: "node.insert",
+        input: {
+          workspaceId,
+          parentId: pageId,
+          afterId: null,
+          nodeType: "text",
+        },
+      },
+      {
+        pageId,
+        historyBoundary: "command",
+      },
+    );
+  };
+
   return (
     <section
-      className="mx-auto flex h-full w-full max-w-5xl flex-col px-6 py-8"
+      className="mx-auto flex h-full w-full max-w-[920px] flex-col px-10 py-12"
       onCopy={(event) => {
         if (session.selection.mode !== "block") {
           return;
@@ -434,527 +498,491 @@ export function DocumentViewRich({ pageId }: { pageId: string }) {
           void pastePlainTextAsBlocks(plain);
         }
       }}
-      ref={containerRef}
       tabIndex={0}
     >
-      <div className="rounded-[36px] border border-[var(--color-line)] bg-white/90 p-6 shadow-[var(--shadow-soft)]">
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--color-line)] pb-4">
-          <div>
-            <div className="text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">
-              Document runtime
-            </div>
-            <div className="mt-1 text-sm text-[var(--color-muted)]">
-              PM JSON, debounce commit, block multi-select, clipboard, split/merge,
-              history and markdown shortcuts are enabled.
-            </div>
-          </div>
+      <div className="mb-10 max-w-3xl">
+        <button
+          className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-backdrop)] text-sm font-semibold text-[var(--color-muted)] transition hover:bg-[var(--color-surface-panel)]"
+          onClick={() => selectNode(pageId)}
+          type="button"
+        >
+          {pageMeta?.icon ?? "Pg"}
+        </button>
+        <div className="mt-5 text-[11px] font-medium uppercase tracking-[0.2em] text-[var(--color-muted)]">
+          {pageMeta?.pageSubtype ?? "note"} page
+        </div>
+        <input
+          className="mt-3 w-full bg-transparent font-display text-5xl font-semibold tracking-[-0.04em] text-[var(--color-ink)] outline-none"
+          defaultValue={page.title ?? ""}
+          key={`${pageId}:${page.title ?? ""}`}
+          onBlur={(event) => {
+            void handleCommitPageTitle(event.target.value);
+          }}
+          onFocus={() => selectNode(pageId)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void handleCommitPageTitle(event.currentTarget.value);
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder="Untitled page"
+        />
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--color-muted)]">
+          Use `/` to insert blocks, drag the handle to reorder content, and keep the
+          main canvas focused on writing.
+        </p>
+        {rows.length === 0 ? (
           <button
-            className="inline-flex items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-2 text-sm text-[var(--color-ink)] transition hover:bg-[var(--color-panel-strong)]"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]"
             onClick={() => {
-              const anchor = pageChildren.at(-1);
-
-              if (anchor) {
-                void execute(
-                  {
-                    type: "node.insertAfter",
-                    input: {
-                      workspaceId,
-                      anchorNodeId: anchor.id,
-                      nodeType: "text",
-                    },
-                  },
-                  {
-                    pageId,
-                    historyBoundary: "command",
-                  },
-                );
-                return;
-              }
-
-              void execute(
-                {
-                  type: "node.insert",
-                  input: {
-                    workspaceId,
-                    parentId: pageId,
-                    afterId: null,
-                    nodeType: "text",
-                  },
-                },
-                {
-                  pageId,
-                  historyBoundary: "command",
-                },
-              );
+              void insertNewBlockAtEnd();
             }}
             type="button"
           >
             <Plus className="h-4 w-4" />
-            New Block
+            Add a block
           </button>
-        </div>
+        ) : null}
+      </div>
+      <div className="space-y-1.5">
+        {rows.map(({ node, depth }) => {
+          const spec = getBlockSpec(node.nodeType);
+          const isPageCard = node.nodeKind === "page";
+          const isBlockSelected = session.selection.selectedNodeIds.includes(node.id);
+          const showRowActions = isBlockSelected || selectedNodeId === node.id;
+          const marker =
+            node.nodeType === "bullet_list_item"
+              ? "-"
+              : node.nodeType === "numbered_list_item"
+                ? `${node.layout.document.order + 1}.`
+                : null;
 
-        <div className="mt-6 space-y-3">
-          {rows.map(({ node, depth }) => {
-            const spec = getBlockSpec(node.nodeType);
-            const isPageCard = node.nodeKind === "page";
-            const isBlockSelected = session.selection.selectedNodeIds.includes(node.id);
-            const marker =
-              node.nodeType === "bullet_list_item"
-                ? "-"
-                : node.nodeType === "numbered_list_item"
-                  ? `${node.layout.document.order + 1}.`
-                  : null;
-
-            return (
-              <div
-                key={node.id}
-                className={clsx(
-                  "relative rounded-[28px] border px-4 py-3 transition",
-                  isBlockSelected
-                    ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]/45 shadow-[var(--shadow-soft)]"
-                    : selectedNodeId === node.id
-                      ? "border-[var(--color-accent)]/50 bg-white/80"
-                      : "border-[var(--color-line)] bg-white/70 hover:border-[var(--color-accent)]/40",
-                )}
-                draggable={!isPageCard}
-                onDragEnd={() => {
-                  draggedNodeIdsRef.current = null;
-                }}
-                onDragOver={(event) => {
-                  if (!isPageCard) {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                  }
-                }}
-                onDragStart={(event) => {
-                  if (isPageCard) {
-                    return;
-                  }
-
-                  const draggedNodeIds = getDraggedRootIds(node.id);
-                  draggedNodeIdsRef.current = draggedNodeIds;
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", node.id);
-
-                  if (!selectedBlockIds.includes(node.id)) {
-                    session.selectSingleBlock(node.id);
-                  }
-                  selectNode(node.id);
-                }}
-                onDrop={(event) => {
+          return (
+            <div
+              key={node.id}
+              className={clsx(
+                "group relative rounded-xl px-2 py-1.5 transition",
+                isBlockSelected
+                  ? "bg-[var(--color-accent-soft)]"
+                  : selectedNodeId === node.id
+                    ? "bg-[var(--color-surface-hover)]"
+                    : "hover:bg-[var(--color-surface-hover)]",
+              )}
+              draggable={!isPageCard}
+              onDragEnd={() => {
+                draggedNodeIdsRef.current = null;
+              }}
+              onDragOver={(event) => {
+                if (!isPageCard) {
                   event.preventDefault();
-
-                  const draggedNodeIds = draggedNodeIdsRef.current;
-                  if (!draggedNodeIds || isDropInsideDraggedTree(node.id, draggedNodeIds)) {
-                    draggedNodeIdsRef.current = null;
-                    return;
-                  }
-
-                  const remainingSiblings = listChildren(snapshot, node.parentId).filter(
-                    (candidate) => !draggedNodeIds.includes(candidate.id),
-                  );
-                  const targetIndex =
-                    remainingSiblings.findIndex((candidate) => candidate.id === node.id) + 1;
-
-                  if (targetIndex <= 0) {
-                    draggedNodeIdsRef.current = null;
-                    return;
-                  }
-
-                  void execute(
-                    {
-                      type: "nodes.bulkMove",
-                      input: {
-                        nodeIds: draggedNodeIds,
-                        parentId: node.parentId,
-                        index: targetIndex,
-                      },
-                    },
-                    {
-                      pageId,
-                      historyBoundary: "drag",
-                    },
-                  );
-                  draggedNodeIdsRef.current = null;
-                }}
-              >
-                <div
-                  className="flex items-start gap-3"
-                  style={{ marginLeft: `${depth * 24}px` }}
-                >
-                  <button
-                    className="mt-1 flex h-8 w-8 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)]"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      if (event.shiftKey) {
-                        session.selectBlockRange(node.id);
-                      } else if (event.metaKey || event.ctrlKey) {
-                        session.toggleBlockSelection(node.id);
-                      } else {
-                        session.selectSingleBlock(node.id);
-                      }
-                      selectNode(node.id);
-                    }}
-                    type="button"
-                  >
-                    <GripVertical className="h-4 w-4" />
-                  </button>
-
-                  {node.nodeType === "toggle" ? (
-                    <button
-                      className="mt-1 flex h-8 w-8 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)]"
-                      onClick={() =>
-                        void execute(
-                          {
-                            type: "node.toggleCollapse",
-                            input: {
-                              nodeId: node.id,
-                            },
-                          },
-                          {
-                            pageId,
-                            historyBoundary: "command",
-                          },
-                        )
-                      }
-                      type="button"
-                    >
-                      {isCollapsed(node) ? (
-                        <ChevronRight className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
-                    </button>
-                  ) : marker ? (
-                    <div className="mt-1 flex h-8 min-w-8 items-center justify-center text-sm font-medium text-[var(--color-muted)]">
-                      {marker}
-                    </div>
-                  ) : node.nodeType === "todo" ? (
-                    <input
-                      checked={isTodoChecked(node)}
-                      className="mt-2 h-4 w-4 rounded border-[var(--color-line)] text-[var(--color-accent)]"
-                      onChange={(event) =>
-                        void execute(
-                          {
-                            type: "todo.setChecked",
-                            input: {
-                              nodeId: node.id,
-                              checked: event.target.checked,
-                            },
-                          },
-                          {
-                            pageId,
-                            historyBoundary: "command",
-                          },
-                        )
-                      }
-                      type="checkbox"
-                    />
-                  ) : (
-                    <div className="mt-1 flex h-8 min-w-8 items-center justify-center rounded-xl bg-[var(--color-panel)] text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">
-                      {node.nodeType.slice(0, 2)}
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    {isPageCard ? (
-                      <div className="rounded-[24px] border border-[var(--color-line)] bg-[linear-gradient(180deg,rgba(255,251,243,0.96),rgba(246,240,229,0.92))] p-4">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">
-                              Special node
-                            </div>
-                            <input
-                              className="mt-2 w-full border-none bg-transparent font-display text-xl font-semibold text-[var(--color-ink)] outline-none"
-                              defaultValue={node.title ?? ""}
-                              key={`${node.id}:${node.title ?? ""}`}
-                              onBlur={(event) =>
-                                void updateSubpageTitle(node.id, event.target.value)
-                              }
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  event.currentTarget.blur();
-                                }
-                              }}
-                              placeholder="Untitled page"
-                            />
-                          </div>
-                          <Link
-                            className="inline-flex items-center gap-2 rounded-2xl bg-[var(--color-accent)] px-4 py-2 text-sm text-white transition hover:brightness-105"
-                            href={`/page/${node.id}`}
-                          >
-                            <FilePlus2 className="h-4 w-4" />
-                            Open
-                          </Link>
-                        </div>
-                        <div className="mt-2 text-sm text-[var(--color-muted)]">
-                          Sub-page card. Visible in navigation tree and graph view later.
-                        </div>
-                      </div>
-                    ) : spec.editorKind === "atomic" ? (
-                      <div className="rounded-[24px] border border-dashed border-[var(--color-line)] bg-[var(--color-panel)] p-4">
-                        <div className="text-sm font-medium text-[var(--color-ink)]">
-                          {node.nodeType}
-                        </div>
-                        <div className="mt-2 text-sm text-[var(--color-muted)]">
-                          Atomic block placeholder. It participates in block selection and
-                          clipboard, but not rich text editing.
-                        </div>
-                      </div>
-                    ) : (
-                      <DocumentBlockEditor
-                        autofocus={pendingFocusNodeId === node.id}
-                        className={getEditorClassName(node)}
-                        committedContent={node.content as JSONContent}
-                        content={resolveContent(node)}
-                        node={node}
-                        onCommit={(content) => void commitContent(node, content)}
-                        onDraftChange={(content) => session.setDraft(node.id, content)}
-                        onFocus={() => {
-                          selectNode(node.id);
-                          session.clearBlockSelection();
-                          if (pendingFocusNodeId === node.id) {
-                            consumeFocus(node.id);
-                          }
-                        }}
-                        onIndent={() =>
-                          void execute(
-                            {
-                              type: "node.indent",
-                              input: {
-                                nodeId: node.id,
-                              },
-                            },
-                            {
-                              pageId,
-                              historyBoundary: "command",
-                            },
-                          )
-                        }
-                        onMarkdownShortcut={(result) =>
-                          void execute(
-                            {
-                              type: "node.convertType",
-                              input: {
-                                nodeId: node.id,
-                                nodeType: result.nodeType,
-                                content: createRichTextDocForNode(
-                                  result.nodeType,
-                                  result.nextText,
-                                  result.props,
-                                ),
-                                props: result.props,
-                              },
-                            },
-                            {
-                              pageId,
-                              historyBoundary: "command",
-                            },
-                          )
-                        }
-                        onMergeAtStart={() => {
-                          const siblings = listChildren(snapshot, node.parentId);
-                          const currentIndex = siblings.findIndex(
-                            (candidate) => candidate.id === node.id,
-                          );
-                          const previousSibling =
-                            currentIndex > 0 ? siblings[currentIndex - 1] : null;
-
-                          if (
-                            !previousSibling ||
-                            previousSibling.nodeKind === "page" ||
-                            !isTextBlockNodeType(previousSibling.nodeType)
-                          ) {
-                            if (!getNodeText(node)) {
-                              void execute(
-                                {
-                                  type: "node.delete",
-                                  input: {
-                                    nodeId: node.id,
-                                  },
-                                },
-                                {
-                                  pageId,
-                                  historyBoundary: "command",
-                                },
-                              );
-                            }
-                            return;
-                          }
-
-                          const mergedText = `${getNodeText(previousSibling)}${getNodeText(node)}`;
-
-                          void execute(
-                            {
-                              type: "node.mergeWithPrevious",
-                              input: {
-                                nodeId: node.id,
-                                previousNodeId: previousSibling.id,
-                                mergedContent: createRichTextDocForNode(
-                                  previousSibling.nodeType,
-                                  mergedText,
-                                  typeof previousSibling.props === "object" &&
-                                    previousSibling.props &&
-                                    !Array.isArray(previousSibling.props)
-                                    ? previousSibling.props
-                                    : undefined,
-                                ),
-                              },
-                            },
-                            {
-                              pageId,
-                              historyBoundary: "command",
-                            },
-                          );
-                        }}
-                        onOutdent={() =>
-                          void execute(
-                            {
-                              type: "node.outdent",
-                              input: {
-                                nodeId: node.id,
-                              },
-                            },
-                            {
-                              pageId,
-                              historyBoundary: "command",
-                            },
-                          )
-                        }
-                        onRedo={() => void redo(pageId)}
-                        onSlashQuery={(query) =>
-                          session.setSlashState(
-                            query !== null
-                              ? { nodeId: node.id, query }
-                              : session.slashState?.nodeId === node.id
-                                ? null
-                                : session.slashState,
-                          )
-                        }
-                        onSplit={(before, after) =>
-                          void execute(
-                            {
-                              type: "node.split",
-                              input: {
-                                workspaceId,
-                                nodeId: node.id,
-                                beforeContent: before,
-                                afterContent: after,
-                              },
-                            },
-                            {
-                              pageId,
-                              historyBoundary: "command",
-                            },
-                          )
-                        }
-                        onUndo={() => void undo(pageId)}
-                        placeholder={getPlaceholder(node.nodeType)}
-                      />
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {node.nodeKind === "block" ? (
-                      <button
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)] hover:text-[var(--color-ink)]"
-                        onClick={() => session.setSlashState({ nodeId: node.id, query: "" })}
-                        type="button"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    ) : null}
-                    <button
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)] hover:text-[var(--color-ink)]"
-                      onClick={() =>
-                        void execute(
-                          {
-                            type: "page.create",
-                            input: {
-                              workspaceId,
-                              title: "Untitled page",
-                              parentId: node.parentId ?? pageId,
-                              navigationParentId: pageId,
-                              afterId: node.id,
-                            },
-                          },
-                          {
-                            pageId,
-                            historyBoundary: "command",
-                          },
-                        )
-                      }
-                      type="button"
-                    >
-                      <FilePlus2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--color-muted)] transition hover:bg-[var(--color-panel)] hover:text-[#b42318]"
-                      onClick={() =>
-                        void execute(
-                          {
-                            type: "node.delete",
-                            input: {
-                              nodeId: node.id,
-                            },
-                          },
-                          {
-                            pageId,
-                            historyBoundary: "command",
-                          },
-                        )
-                      }
-                      type="button"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {rows.length > 0 ? (
-            <button
-              className="flex w-full items-center justify-center gap-2 rounded-[24px] border border-dashed border-[var(--color-line)] bg-[var(--color-panel)] px-4 py-4 text-sm text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]"
-              onClick={() => {
-                const anchor = rows.at(-1)?.node;
-
-                if (anchor) {
-                  void execute(
-                    {
-                      type: "node.insertAfter",
-                      input: {
-                        workspaceId,
-                        anchorNodeId: anchor.id,
-                        nodeType: "text",
-                      },
-                    },
-                    {
-                      pageId,
-                      historyBoundary: "command",
-                    },
-                  );
+                  event.dataTransfer.dropEffect = "move";
                 }
               }}
-              type="button"
-            >
-              <Minus className="h-4 w-4" />
-              Append text block
-            </button>
-          ) : null}
-        </div>
-      </div>
+              onDragStart={(event) => {
+                if (isPageCard) {
+                  return;
+                }
 
+                const draggedNodeIds = getDraggedRootIds(node.id);
+                draggedNodeIdsRef.current = draggedNodeIds;
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", node.id);
+
+                if (!selectedBlockIds.includes(node.id)) {
+                  session.selectSingleBlock(node.id);
+                }
+                selectNode(node.id);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+
+                const draggedNodeIds = draggedNodeIdsRef.current;
+                if (!draggedNodeIds || isDropInsideDraggedTree(node.id, draggedNodeIds)) {
+                  draggedNodeIdsRef.current = null;
+                  return;
+                }
+
+                const remainingSiblings = listChildren(snapshot, node.parentId).filter(
+                  (candidate) => !draggedNodeIds.includes(candidate.id),
+                );
+                const targetIndex =
+                  remainingSiblings.findIndex((candidate) => candidate.id === node.id) + 1;
+
+                if (targetIndex <= 0) {
+                  draggedNodeIdsRef.current = null;
+                  return;
+                }
+
+                void execute(
+                  {
+                    type: "nodes.bulkMove",
+                    input: {
+                      nodeIds: draggedNodeIds,
+                      parentId: node.parentId,
+                      index: targetIndex,
+                    },
+                  },
+                  {
+                    pageId,
+                    historyBoundary: "drag",
+                  },
+                );
+                draggedNodeIdsRef.current = null;
+              }}
+            >
+              <div
+                className="flex items-start gap-3"
+                style={{ marginLeft: `${depth * 24}px` }}
+              >
+                <button
+                  className={clsx(
+                    "mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]",
+                    showRowActions ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                  )}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (event.shiftKey) {
+                      session.selectBlockRange(node.id);
+                    } else if (event.metaKey || event.ctrlKey) {
+                      session.toggleBlockSelection(node.id);
+                    } else {
+                      session.selectSingleBlock(node.id);
+                    }
+                    selectNode(node.id);
+                  }}
+                  type="button"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
+
+                {node.nodeType === "toggle" ? (
+                  <button
+                    className="mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]"
+                    onClick={() =>
+                      void execute(
+                        {
+                          type: "node.toggleCollapse",
+                          input: {
+                            nodeId: node.id,
+                          },
+                        },
+                        {
+                          pageId,
+                          historyBoundary: "command",
+                        },
+                      )
+                    }
+                    type="button"
+                  >
+                    {isCollapsed(node) ? (
+                      <ChevronRight className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                ) : marker ? (
+                  <div className="mt-1 flex h-8 min-w-8 items-center justify-center text-sm font-medium text-[var(--color-muted)]">
+                    {marker}
+                  </div>
+                ) : node.nodeType === "todo" ? (
+                  <input
+                    checked={isTodoChecked(node)}
+                    className="mt-2 h-4 w-4 rounded border-[var(--color-line)] text-[var(--color-accent)]"
+                    onChange={(event) =>
+                      void execute(
+                        {
+                          type: "todo.setChecked",
+                          input: {
+                            nodeId: node.id,
+                            checked: event.target.checked,
+                          },
+                        },
+                        {
+                          pageId,
+                          historyBoundary: "command",
+                        },
+                      )
+                    }
+                    type="checkbox"
+                  />
+                ) : (
+                  <div className="mt-1 flex h-8 min-w-8 items-center justify-center rounded-lg text-xs uppercase tracking-[0.2em] text-[var(--color-muted)]">
+                    {node.nodeType.slice(0, 2)}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  {isPageCard ? (
+                    <div className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-backdrop)] p-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--color-muted)]">
+                            Sub-page
+                          </div>
+                          <input
+                            className="mt-2 w-full border-none bg-transparent font-display text-xl font-semibold text-[var(--color-ink)] outline-none"
+                            defaultValue={node.title ?? ""}
+                            key={`${node.id}:${node.title ?? ""}`}
+                            onBlur={(event) =>
+                              void updateSubpageTitle(node.id, event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            placeholder="Untitled page"
+                          />
+                        </div>
+                        <Link
+                          className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-white transition hover:brightness-105"
+                          href={`/page/${node.id}`}
+                        >
+                          <FilePlus2 className="h-4 w-4" />
+                          Open
+                        </Link>
+                      </div>
+                    </div>
+                  ) : spec.editorKind === "atomic" ? (
+                    <div className="rounded-2xl border border-dashed border-[var(--color-line)] bg-[var(--color-panel-translucent)] p-4">
+                      <div className="text-sm font-medium text-[var(--color-ink)]">
+                        {node.nodeType}
+                      </div>
+                      <div className="mt-2 text-sm text-[var(--color-muted)]">
+                        Atomic block placeholder. It participates in selection and
+                        clipboard, but not rich text editing.
+                      </div>
+                    </div>
+                  ) : (
+                    <DocumentBlockEditor
+                      autofocus={pendingFocusNodeId === node.id}
+                      className={getEditorClassName(node)}
+                      committedContent={node.content as JSONContent}
+                      content={resolveContent(node)}
+                      node={node}
+                      onCommit={(content) => void commitContent(node, content)}
+                      onDraftChange={(content) => session.setDraft(node.id, content)}
+                      onFocus={() => {
+                        selectNode(node.id);
+                        session.clearBlockSelection();
+                        if (pendingFocusNodeId === node.id) {
+                          consumeFocus(node.id);
+                        }
+                      }}
+                      onIndent={() =>
+                        void execute(
+                          {
+                            type: "node.indent",
+                            input: {
+                              nodeId: node.id,
+                            },
+                          },
+                          {
+                            pageId,
+                            historyBoundary: "command",
+                          },
+                        )
+                      }
+                      onMarkdownShortcut={(result) =>
+                        void execute(
+                          {
+                            type: "node.convertType",
+                            input: {
+                              nodeId: node.id,
+                              nodeType: result.nodeType,
+                              content: createRichTextDocForNode(
+                                result.nodeType,
+                                result.nextText,
+                                result.props,
+                              ),
+                              props: result.props,
+                            },
+                          },
+                          {
+                            pageId,
+                            historyBoundary: "command",
+                          },
+                        )
+                      }
+                      onMergeAtStart={() => {
+                        const siblings = listChildren(snapshot, node.parentId);
+                        const currentIndex = siblings.findIndex(
+                          (candidate) => candidate.id === node.id,
+                        );
+                        const previousSibling =
+                          currentIndex > 0 ? siblings[currentIndex - 1] : null;
+
+                        if (
+                          !previousSibling ||
+                          previousSibling.nodeKind === "page" ||
+                          !isTextBlockNodeType(previousSibling.nodeType)
+                        ) {
+                          if (!getNodeText(node)) {
+                            void execute(
+                              {
+                                type: "node.delete",
+                                input: {
+                                  nodeId: node.id,
+                                },
+                              },
+                              {
+                                pageId,
+                                historyBoundary: "command",
+                              },
+                            );
+                          }
+                          return;
+                        }
+
+                        const mergedText = `${getNodeText(previousSibling)}${getNodeText(node)}`;
+
+                        void execute(
+                          {
+                            type: "node.mergeWithPrevious",
+                            input: {
+                              nodeId: node.id,
+                              previousNodeId: previousSibling.id,
+                              mergedContent: createRichTextDocForNode(
+                                previousSibling.nodeType,
+                                mergedText,
+                                typeof previousSibling.props === "object" &&
+                                  previousSibling.props &&
+                                  !Array.isArray(previousSibling.props)
+                                  ? previousSibling.props
+                                  : undefined,
+                              ),
+                            },
+                          },
+                          {
+                            pageId,
+                            historyBoundary: "command",
+                          },
+                        );
+                      }}
+                      onOutdent={() =>
+                        void execute(
+                          {
+                            type: "node.outdent",
+                            input: {
+                              nodeId: node.id,
+                            },
+                          },
+                          {
+                            pageId,
+                            historyBoundary: "command",
+                          },
+                        )
+                      }
+                      onRedo={() => void redo(pageId)}
+                      onSlashQuery={(query) =>
+                        session.setSlashState(
+                          query !== null
+                            ? { nodeId: node.id, query }
+                            : session.slashState?.nodeId === node.id
+                              ? null
+                              : session.slashState,
+                        )
+                      }
+                      onSplit={(before, after) =>
+                        void execute(
+                          {
+                            type: "node.split",
+                            input: {
+                              workspaceId,
+                              nodeId: node.id,
+                              beforeContent: before,
+                              afterContent: after,
+                            },
+                          },
+                          {
+                            pageId,
+                            historyBoundary: "command",
+                          },
+                        )
+                      }
+                      onUndo={() => void undo(pageId)}
+                      placeholder={getPlaceholder(node.nodeType)}
+                    />
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  {node.nodeKind === "block" ? (
+                    <button
+                      className={clsx(
+                        "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]",
+                        showRowActions ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                      )}
+                      onClick={() => session.setSlashState({ nodeId: node.id, query: "" })}
+                      type="button"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                  <button
+                    className={clsx(
+                      "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]",
+                      showRowActions ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                    )}
+                    onClick={() =>
+                      void execute(
+                        {
+                          type: "page.create",
+                          input: {
+                            workspaceId,
+                            title: "Untitled page",
+                            parentId: node.parentId ?? pageId,
+                            navigationParentId: pageId,
+                            afterId: node.id,
+                          },
+                        },
+                        {
+                          pageId,
+                          historyBoundary: "command",
+                        },
+                      )
+                    }
+                    type="button"
+                  >
+                    <FilePlus2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    className={clsx(
+                      "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-red-icon)]",
+                      showRowActions ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                    )}
+                    onClick={() =>
+                      void execute(
+                        {
+                          type: "node.delete",
+                          input: {
+                            nodeId: node.id,
+                          },
+                        },
+                        {
+                          pageId,
+                          historyBoundary: "command",
+                        },
+                      )
+                    }
+                    type="button"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
       {session.slashState ? (
         <div
-          className="fixed inset-0 z-30 flex items-end justify-center bg-[rgba(17,24,39,0.15)] p-6"
+          className="fixed inset-0 z-30 flex items-end justify-center bg-[var(--color-backdrop)] p-6"
           onClick={() => session.setSlashState(null)}
         >
           <div
-            className="w-full max-w-xl rounded-[28px] border border-[var(--color-line)] bg-white/96 p-4 shadow-[var(--shadow-soft)] backdrop-blur"
+            className="w-full max-w-xl rounded-[28px] border border-[var(--color-line)] bg-[var(--color-surface-translucent)] p-4 shadow-[var(--shadow-soft)] backdrop-blur"
             onClick={(event) => event.stopPropagation()}
           >
             <input

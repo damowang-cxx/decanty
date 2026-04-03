@@ -14,6 +14,36 @@ import { appDb } from "./app-db";
 
 const CURRENT_WORKSPACE_KEY = "currentWorkspaceId";
 const LAST_PAGE_KEY = "lastPageId";
+const WORKSPACE_UI_KEY = "workspaceUiState";
+
+export interface WorkspaceUiStateRecord {
+  sidebarCollapsed: boolean;
+  inspectorOpen: boolean;
+}
+
+export const DEFAULT_WORKSPACE_UI_STATE: WorkspaceUiStateRecord = {
+  sidebarCollapsed: false,
+  inspectorOpen: false,
+};
+
+function parseWorkspaceUiStateRecord(
+  value: JsonValue | undefined,
+): WorkspaceUiStateRecord | null {
+  if (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    typeof value.sidebarCollapsed === "boolean" &&
+    typeof value.inspectorOpen === "boolean"
+  ) {
+    return {
+      sidebarCollapsed: value.sidebarCollapsed,
+      inspectorOpen: value.inspectorOpen,
+    };
+  }
+
+  return null;
+}
 
 export class IndexedDbPersistenceAdapter implements PersistenceAdapter {
   async bootstrap(): Promise<WorkspaceSnapshot> {
@@ -38,6 +68,10 @@ export class IndexedDbPersistenceAdapter implements PersistenceAdapter {
             {
               key: LAST_PAGE_KEY,
               value: seed.workspace.rootPageId,
+            },
+            {
+              key: WORKSPACE_UI_KEY,
+              value: DEFAULT_WORKSPACE_UI_STATE as unknown as JsonValue,
             },
           ]);
         },
@@ -128,4 +162,31 @@ export async function rememberLastOpenedPage(pageId: string) {
 
 export async function readLastOpenedPage(): Promise<string | undefined> {
   return persistenceAdapter.getAppState<string>(LAST_PAGE_KEY);
+}
+
+export async function readWorkspaceUiState(): Promise<WorkspaceUiStateRecord> {
+  const value = await persistenceAdapter.getAppState<JsonValue>(WORKSPACE_UI_KEY);
+  const parsed = parseWorkspaceUiStateRecord(value);
+
+  if (!parsed) {
+    return DEFAULT_WORKSPACE_UI_STATE;
+  }
+
+  return parsed;
+}
+
+export async function rememberWorkspaceUiState(
+  nextState: Partial<WorkspaceUiStateRecord>,
+): Promise<void> {
+  const current = await readWorkspaceUiState();
+
+  await persistenceAdapter.setAppState([
+    {
+      key: WORKSPACE_UI_KEY,
+      value: {
+        ...current,
+        ...nextState,
+      } as unknown as JsonValue,
+    },
+  ]);
 }
